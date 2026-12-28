@@ -6,6 +6,7 @@ Add project references.
 # Standard library
 import argparse
 import os
+import re
 import sys
 import textwrap
 import traceback
@@ -132,6 +133,52 @@ def usage(args):
     )
 
 
+def latest_report(args):
+    """
+    Update the Latest report section in the repository README.md if the
+    current quarter is the latest available report.
+    """
+    if not args.enable_save:
+        return
+
+    data_dir = Path(args.paths["data"])
+    report_quarters = [
+        entry.name
+        for entry in data_dir.iterdir()
+        if entry.is_dir()
+        and re.fullmatch(r"\d{4}Q[1-4]", entry.name)
+        and (entry / "README.md").is_file()
+    ]
+    if not report_quarters or args.quarter < max(report_quarters):
+        return
+
+    repo_readme = Path(args.paths["repo"]) / "README.md"
+    if not repo_readme.is_file():
+        return
+
+    start_marker = "<!-- SECTION start latest-report -->"
+    end_marker = "<!-- SECTION end latest-report -->"
+    content = repo_readme.read_text(encoding="utf-8")
+    pattern = re.compile(
+        rf"({re.escape(start_marker)}\n).*?(\n{re.escape(end_marker)})",
+        re.DOTALL,
+    )
+    if not pattern.search(content):
+        LOGGER.warning("Latest report markers not found in repository README")
+        return
+
+    link_line = (
+        f"- [Quantifying the Commons {args.quarter}]"
+        f"(data/{args.quarter}/README.md)"
+    )
+    updated = pattern.sub(rf"\1{link_line}\2", content, count=1)
+    if updated != content:
+        repo_readme.write_text(updated, encoding="utf-8")
+        LOGGER.info(
+            f"Updated repository README latest report to {args.quarter}"
+        )
+
+
 def main():
     args = parse_arguments()
     shared.paths_log(LOGGER, PATHS)
@@ -139,12 +186,19 @@ def main():
 
     data_locations(args)
     usage(args)
+    latest_report(args)
 
     args = shared.git_add_and_commit(
         args,
         PATHS["repo"],
         PATHS["data_quarter"],
         f"Add and commit References for {QUARTER}",
+    )
+    args = shared.git_add_and_commit(
+        args,
+        PATHS["repo"],
+        shared.path_join(PATHS["repo"], "README.md"),
+        f"Update latest report link for {QUARTER}",
     )
     shared.git_push_changes(args, PATHS["repo"])
 
