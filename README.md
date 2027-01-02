@@ -13,6 +13,13 @@ project automates data collection from multiple data sources, processes the
 data, and generates meaningful reports.
 
 
+## Latest report
+
+<!-- SECTION start latest-report -->
+- [Quantifying the Commons 2026Q4](data/2026Q4/README.md)
+<!-- SECTION end latest-report -->
+
+
 ## Code of conduct
 
 [`CODE_OF_CONDUCT.md`][org-coc]:
